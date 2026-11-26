@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Profile extends Model
+{
+    protected $fillable = [
+        'user_id', 'profile_image', 'phone', 'city', 'address', 'bio',
+        'points_balance', 'lifetime_points', 'level', 'locale', 'theme',
+        'share_purchase_activity',
+    ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    protected function casts(): array
+    {
+        return ['share_purchase_activity' => 'boolean'];
+    }
+
+    /** نسبة الخصم حسب المستوى الحالي */
+    public function discountPercent(): int
+    {
+        return collect(config('rewards.tiers'))
+            ->where('level', $this->level)
+            ->value('discount') ?? 0;
+    }
+
+    /** تحديث المستوى حسب مجموع النقاط الكلي */
+    public function refreshLevel(): void
+    {
+        $tier = collect(config('rewards.tiers'))
+            ->sortByDesc('min_points')
+            ->first(fn ($t) => $this->lifetime_points >= $t['min_points']);
+
+        $this->update(['level' => $tier['level']]);
+    }
+}
